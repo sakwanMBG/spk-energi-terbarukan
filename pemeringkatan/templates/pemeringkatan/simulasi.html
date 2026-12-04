@@ -1,0 +1,829 @@
+{% extends "pemeringkatan/base.html" %}
+{% block title %}Simulasi Pemeringkatan{% endblock %}
+{% block extra_css %}
+<style>
+    /* ---------- Simulasi: Matriks Perbandingan Berpasangan AHP ---------- */
+    .ahp-panduan { padding: 0; }
+    .ahp-panduan summary {
+        cursor: pointer;
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: clamp(14px, 2vw, 18px) clamp(16px, 2.2vw, 22px);
+        font-family: var(--font-display);
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--dark-green);
+    }
+    .ahp-panduan summary::-webkit-details-marker { display: none; }
+    .ahp-panduan summary::after {
+        content: "+";
+        flex: none;
+        width: 30px; height: 30px;
+        display: grid; place-items: center;
+        border-radius: 999px;
+        background: rgba(168, 187, 166, 0.35);
+        color: var(--dark-green);
+        font-size: 18px;
+    }
+    .ahp-panduan[open] summary::after { content: "\2212"; }
+    .ahp-panduan-isi {
+        padding: 0 clamp(16px, 2.2vw, 22px) clamp(16px, 2.2vw, 22px);
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 22px;
+    }
+    .ahp-panduan-isi ol { padding-left: 20px; color: var(--ink); font-size: 14.5px; }
+    .ahp-panduan-isi li { margin-bottom: 6px; }
+    .ahp-panduan-isi table td { padding: 7px 12px; font-size: 13.5px; }
+    .ahp-panduan-isi table td:first-child { font-family: var(--font-mono); font-weight: 700; color: var(--dark-green); white-space: nowrap; }
+
+    .ahp-kepala {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+    }
+    .ahp-kepala h2 { margin-bottom: 4px; font-size: clamp(20px, 2.3vw, 26px); }
+    .ahp-kepala p { font-size: 14px; margin: 0; }
+    .ahp-progres { min-width: 240px; flex: 0 1 320px; }
+    .ahp-progres-teks { font-size: 14px; font-weight: 600; color: var(--muted-text); margin-bottom: 6px; }
+    .ahp-progres-teks b { font-family: var(--font-mono); color: var(--dark-green); font-size: 16px; }
+    .ahp-progres .bar { min-width: 0; }
+    .ahp-progres .bar > i { transition: width 0.25s ease; }
+
+    /* Editor perbandingan aktif */
+    .ahp-editor {
+        border-radius: var(--radius);
+        border: 1px solid rgba(66, 102, 80, 0.22);
+        background: rgba(168, 187, 166, 0.20);
+        padding: 16px 18px;
+        margin-bottom: 18px;
+    }
+    .ahp-editor-kosong { color: var(--muted-text); font-weight: 600; font-size: 14.5px; }
+    .ahp-eyebrow {
+        display: inline-block;
+        font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+        color: var(--primary-dark);
+        margin-bottom: 4px;
+    }
+    .ahp-editor h3 { font-size: clamp(16px, 1.8vw, 19px); margin-bottom: 12px; }
+    .saaty-skala {
+        display: grid;
+        grid-template-columns: minmax(0, 8fr) auto minmax(0, 8fr);
+        gap: 10px;
+        align-items: end;
+    }
+    .saaty-sisi { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .saaty-sisi > span {
+        font-size: 12px; font-weight: 700; color: var(--muted-text);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .saaty-sisi.kanan > span { text-align: right; }
+    .saaty-sisi.tengah > span { text-align: center; }
+    .saaty-chips { display: flex; gap: 5px; }
+    .saaty-sisi.kiri .saaty-chips, .saaty-sisi.kanan .saaty-chips { justify-content: space-between; }
+    .saaty-chip {
+        flex: 1 1 0;
+        min-width: 34px;
+        height: 38px;
+        padding: 0 4px;
+        border-radius: 999px;
+        border: 1px solid var(--border-strong);
+        background: var(--ivory);
+        color: var(--dark-green);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 700;
+        transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+    .saaty-chip:hover { background: var(--sage); border-color: transparent; transform: translateY(-1px); }
+    .saaty-chip.kebalikan { color: var(--primary-dark); }
+    .saaty-sisi.tengah .saaty-chip { min-width: 46px; }
+    .saaty-chip.dipilih {
+        background: var(--terracotta);
+        border-color: var(--terracotta);
+        color: #ffffff;
+        box-shadow: 0 6px 14px -6px rgba(231, 125, 67, 0.6);
+    }
+    .saaty-arti {
+        margin-top: 12px;
+        padding: 10px 14px;
+        border-radius: var(--radius-sm);
+        background: var(--ivory);
+        border: 1px solid var(--border);
+        font-size: 14px;
+        color: var(--ink);
+        min-height: 44px;
+    }
+    .saaty-arti small { display: block; color: var(--muted-text); font-size: 12.5px; margin-top: 2px; }
+    .ahp-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .ahp-nav .btn { padding: 7px 14px; font-size: 13px; }
+
+    /* Tabel matriks */
+    .ahp-matriks-wrap { border-radius: 12px; }
+    table.ahp-matriks { min-width: 860px; }
+    table.ahp-matriks thead th {
+        white-space: normal;
+        text-transform: none;
+        letter-spacing: 0;
+        font-size: 11px;
+        line-height: 1.2;
+        padding: 9px 5px;
+        text-align: center;
+        vertical-align: bottom;
+        min-width: 66px;
+    }
+    table.ahp-matriks thead th b { display: block; font-size: 12px; font-family: var(--font-mono); }
+    table.ahp-matriks thead th span { display: block; font-weight: 600; opacity: 0.85; }
+    table.ahp-matriks thead th.kol-aktif { background: var(--dark-green); box-shadow: inset 0 -3px 0 var(--soft-orange); }
+    table.ahp-matriks tbody th {
+        position: sticky; left: 0; z-index: 1;
+        text-align: left;
+        padding: 6px 10px;
+        min-width: 170px;
+        background: #F3EEE2;
+        border-bottom: 1px solid var(--border);
+        border-right: 1px solid var(--border-strong);
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--dark-green);
+        line-height: 1.25;
+    }
+    table.ahp-matriks tbody th b { font-family: var(--font-mono); margin-right: 4px; }
+    table.ahp-matriks tbody th.baris-aktif { background: rgba(241, 161, 111, 0.30); }
+    table.ahp-matriks thead th:first-child { position: sticky; left: 0; z-index: 2; text-align: left; padding-left: 10px; }
+    table.ahp-matriks td { padding: 4px; text-align: center; border-bottom: 1px solid var(--border); }
+    .ahp-sel, .ahp-kunci, .ahp-diag {
+        width: 100%;
+        min-width: 56px;
+        height: 38px;
+        display: inline-grid;
+        place-items: center;
+        border-radius: 10px;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 700;
+    }
+    .ahp-sel {
+        border: 1.5px dashed var(--border-strong);
+        background: var(--surface-lowest);
+        color: var(--muted-text);
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .ahp-sel:hover { border-color: var(--forest); background: #ffffff; transform: translateY(-1px); }
+    .ahp-sel.terisi { border-style: solid; border-color: rgba(66, 102, 80, 0.30); background: rgba(168, 187, 166, 0.30); color: var(--dark-green); }
+    .ahp-sel.terisi.kebalikan { background: var(--primary-soft); border-color: rgba(231, 125, 67, 0.40); color: var(--primary-dark); }
+    .ahp-sel.terisi.satu { background: var(--ivory); }
+    .ahp-sel.aktif { outline: 3px solid var(--terracotta); outline-offset: 1px; border-color: var(--terracotta); }
+    .ahp-sel.berubah, .ahp-mini td.berubah { box-shadow: inset 0 0 0 2px var(--terracotta); }
+    .ahp-kunci { background: var(--surface-container); color: var(--muted-text); cursor: not-allowed; font-weight: 600; }
+    .ahp-diag { background: var(--forest); color: #ffffff; opacity: 0.85; cursor: not-allowed; }
+    .ahp-legenda { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 12.5px; color: var(--muted-text); font-weight: 600; }
+    .ahp-legenda i { display: inline-block; width: 16px; height: 16px; border-radius: 5px; vertical-align: -3px; margin-right: 6px; }
+    .ahp-legenda .l-isi { background: rgba(168, 187, 166, 0.45); border: 1px solid rgba(66, 102, 80, 0.3); }
+    .ahp-legenda .l-kosong { border: 1.5px dashed var(--border-strong); background: var(--surface-lowest); }
+    .ahp-legenda .l-kunci { background: var(--surface-container); }
+    .ahp-legenda .l-diag { background: var(--forest); opacity: 0.85; }
+
+    .ahp-aksi-hitung { margin-top: 18px; }
+    .ahp-catatan { font-size: 13.5px; font-weight: 600; color: var(--muted-text); }
+    .btn:disabled, .btn[disabled] {
+        opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none;
+    }
+    .btn.utama:disabled:hover { background: var(--terracotta); border-color: var(--terracotta); }
+    .btn-forest:disabled:hover { background: var(--forest); }
+
+    /* Loading tahapan perhitungan */
+    .ahp-loading {
+        margin-top: 18px;
+        padding: 14px 18px;
+        border-radius: var(--radius);
+        background: var(--ivory);
+        border: 1px solid var(--border);
+    }
+    .ahp-loading ol { list-style: none; display: grid; gap: 8px; }
+    .ahp-loading li { display: flex; gap: 10px; align-items: baseline; font-size: 14px; color: var(--muted-text); font-weight: 600; }
+    .ahp-loading li::before {
+        content: "";
+        flex: none;
+        width: 14px; height: 14px;
+        border-radius: 50%;
+        border: 2px solid var(--border-strong);
+        transform: translateY(2px);
+    }
+    .ahp-loading li.aktif { color: var(--ink); }
+    .ahp-loading li.aktif::before { border-color: var(--terracotta); border-right-color: transparent; animation: putar 0.7s linear infinite; }
+    .ahp-loading li.selesai { color: var(--dark-green); }
+    .ahp-loading li.selesai::before { background: var(--forest); border-color: var(--forest); }
+    .ahp-loading li.gagal { color: var(--danger); }
+    .ahp-loading li.gagal::before { background: var(--terracotta); border-color: var(--terracotta); }
+    .ahp-loading li small { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--muted-text); }
+
+    /* Hasil bobot AHP */
+    .ahp-hasil { margin-top: 18px; }
+    .ahp-hasil .grid.g4 { margin-bottom: 4px; }
+    .ahp-hasil .card.stat { margin-bottom: 0; }
+    .ahp-hasil .total p { margin: 0; font-size: 14px; color: var(--ink); max-width: 80ch; }
+    .ahp-hasil .total strong { font-family: var(--font-display); font-size: 17px; display: block; color: var(--dark-green); }
+    .ahp-hasil .total.salah strong { color: var(--primary-dark); }
+    .ahp-hasil table td .bar { max-width: 260px; }
+
+    /* Usulan penyeimbangan */
+    .ahp-usulan { margin-top: 18px; border-color: rgba(231, 125, 67, 0.35); }
+    .ahp-usulan h3 { margin-bottom: 6px; }
+    .ahp-banding { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 14px 0; }
+    .ahp-banding h4 { font-size: 14px; margin-bottom: 8px; color: var(--dark-green); }
+    table.ahp-mini { min-width: 480px; }
+    table.ahp-mini thead th { padding: 6px 4px; font-size: 10.5px; text-align: center; text-transform: none; letter-spacing: 0; }
+    table.ahp-mini td, table.ahp-mini tbody th { padding: 5px 3px; font-family: var(--font-mono); font-size: 11.5px; text-align: center; border-bottom: 1px solid var(--border); }
+    table.ahp-mini tbody th { font-weight: 700; color: var(--dark-green); background: #F3EEE2; }
+    table.ahp-mini td.bawah { color: var(--muted-text); background: rgba(226, 219, 201, 0.45); }
+    table.ahp-mini td.diag { color: var(--muted-text); }
+    table.ahp-mini td.berubah { background: var(--primary-soft); color: var(--primary-dark); font-weight: 800; border-radius: 6px; }
+    .ahp-perubahan { list-style: none; display: grid; gap: 6px; margin: 10px 0 14px; }
+    .ahp-perubahan li { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--ivory); border: 1px solid var(--border); font-size: 14px; }
+    .ahp-perubahan li b { font-family: var(--font-mono); }
+    .ahp-perubahan .panah { color: var(--primary-dark); font-weight: 800; margin: 0 6px; }
+
+    @media (max-width: 1024px) {
+        .ahp-banding { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+        .ahp-panduan-isi { grid-template-columns: 1fr; gap: 14px; }
+        .ahp-progres { flex: 1 1 100%; min-width: 0; }
+        .ahp-editor { padding: 13px 12px; }
+        .saaty-skala { grid-template-columns: 1fr; gap: 8px; }
+        .saaty-sisi > span, .saaty-sisi.kanan > span, .saaty-sisi.tengah > span { text-align: left; white-space: normal; }
+        .saaty-chips { flex-wrap: wrap; }
+        .saaty-chip { flex: 1 1 calc(12.5% - 5px); min-width: 32px; height: 36px; font-size: 12px; }
+        .saaty-sisi.tengah .saaty-chip { flex: 0 0 64px; }
+        table.ahp-matriks tbody th { min-width: 120px; font-size: 12px; }
+        .ahp-hasil .grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Simulasi Pemeringkatan</h1>
+<p class="sub">Tentukan bobot {{ jumlah_kriteria }} kriteria dengan membandingkan setiap pasangan kriteria memakai skala Saaty (AHP). Setelah matriks konsisten (CR &le; 0,10), sistem menghitung ulang seluruh wilayah dengan PROMETHEE II menggunakan bobot AHP Anda.</p>
+
+<details class="card ahp-panduan">
+  <summary>Panduan pengisian matriks AHP</summary>
+  <div class="ahp-panduan-isi">
+    <div>
+      <ol>
+        <li>Klik sel kosong (&mdash;) pada <b>segitiga atas</b> matriks. Sel segitiga bawah dan diagonal terkunci.</li>
+        <li>Jawab pertanyaan &ldquo;Seberapa penting kriteria baris dibandingkan kriteria kolom?&rdquo; dengan memilih salah satu dari 17 nilai skala Saaty.</li>
+        <li>Pilih angka di sisi kiri (2&ndash;9) bila kriteria baris <b>lebih penting</b>, angka pecahan di sisi kanan (1/2&ndash;1/9) bila kriteria baris <b>kurang penting</b>, atau 1 bila sama penting.</li>
+        <li>Nilai kebalikan pada segitiga bawah terisi otomatis. Contoh: K-1 terhadap K-2 = 9, maka K-2 terhadap K-1 = 1/9.</li>
+        <li>Setelah {{ jumlah_pasangan }} perbandingan terisi, tekan <b>Hitung Bobot AHP</b>. Bila CR &gt; 0,10, perbaiki matriks atau gunakan <b>Seimbangkan Otomatis</b>.</li>
+        <li>Bila matriks konsisten, tekan <b>Jalankan Simulasi</b> untuk pemeringkatan PROMETHEE II.</li>
+      </ol>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Nilai</th><th>Keterangan</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Sama penting</td></tr>
+          <tr><td>3</td><td>Sedikit lebih penting</td></tr>
+          <tr><td>5</td><td>Lebih penting</td></tr>
+          <tr><td>7</td><td>Sangat lebih penting</td></tr>
+          <tr><td>9</td><td>Mutlak lebih penting</td></tr>
+          <tr><td>2, 4, 6, 8</td><td>Nilai antara dua tingkat yang berdekatan</td></tr>
+          <tr><td>1/2 &ndash; 1/9</td><td>Kebalikan: kriteria baris kurang penting dibandingkan kriteria kolom</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</details>
+
+<form method="post" id="form-ahp" class="card">
+  {% csrf_token %}
+  <div id="ahp-input"></div>
+
+  <div class="ahp-kepala">
+    <div>
+      <h2>Matriks Perbandingan Berpasangan</h2>
+      <p>{{ jumlah_kriteria }} &times; {{ jumlah_kriteria }} kriteria &middot; {{ jumlah_pasangan }} perbandingan unik pada segitiga atas.</p>
+    </div>
+    <div class="ahp-progres" aria-live="polite">
+      <div class="ahp-progres-teks">Perbandingan terisi: <b id="progres-isi">0</b> dari <b>{{ jumlah_pasangan }}</b></div>
+      <div class="bar"><i id="progres-bar" style="width:0%"></i></div>
+    </div>
+  </div>
+
+  <div class="ahp-editor" id="ahp-editor" aria-live="polite">
+    <div class="ahp-editor-kosong" id="editor-kosong">Pilih salah satu sel kosong (&mdash;) pada segitiga atas matriks untuk mulai membandingkan kriteria.</div>
+    <div id="editor-isi" hidden>
+      <span class="ahp-eyebrow" id="editor-judul">Perbandingan K-1 dan K-2</span>
+      <h3 id="editor-tanya">Seberapa penting K-1 dibandingkan K-2?</h3>
+      <div class="saaty-skala" role="radiogroup" aria-labelledby="editor-tanya">
+        <div class="saaty-sisi kiri"><span id="label-kiri">Kriteria baris lebih penting</span><div class="saaty-chips" id="chips-kiri"></div></div>
+        <div class="saaty-sisi tengah"><span>Sama</span><div class="saaty-chips" id="chips-tengah"></div></div>
+        <div class="saaty-sisi kanan"><span id="label-kanan">Kriteria kolom lebih penting</span><div class="saaty-chips" id="chips-kanan"></div></div>
+      </div>
+      <div class="saaty-arti" id="saaty-arti"></div>
+      <div class="ahp-nav">
+        <button type="button" class="btn" id="nav-prev">&lsaquo; Sebelumnya</button>
+        <button type="button" class="btn" id="nav-next">Berikutnya &rsaquo;</button>
+        <button type="button" class="btn" id="nav-kosong">Ke perbandingan yang belum terisi</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="scroll ahp-matriks-wrap">
+    <table class="ahp-matriks" id="ahp-matriks" aria-label="Matriks perbandingan berpasangan AHP"></table>
+  </div>
+  <div class="ahp-legenda">
+    <span><i class="l-isi"></i>Segitiga atas (dapat diisi)</span>
+    <span><i class="l-kosong"></i>Belum diisi</span>
+    <span><i class="l-kunci"></i>Segitiga bawah (kebalikan otomatis, terkunci)</span>
+    <span><i class="l-diag"></i>Diagonal = 1 (terkunci)</span>
+  </div>
+
+  <div class="aksi ahp-aksi-hitung">
+    <button type="button" class="btn btn-forest" id="btn-hitung" disabled>Hitung Bobot AHP</button>
+    <button type="button" class="btn" id="btn-seimbang-auto" disabled title="Isi otomatis sisa sel yang kosong agar matriks konsisten tanpa mengubah nilai yang sudah Anda pilih">Seimbangkan Otomatis</button>
+  </div>
+
+  <div class="ahp-loading" id="ahp-loading" hidden aria-live="polite">
+    <ol>
+      <li data-tahap="0">Memproses matriks perbandingan <small></small></li>
+      <li data-tahap="1">Menghitung bobot prioritas <small></small></li>
+      <li data-tahap="2">Menghitung nilai konsistensi <small></small></li>
+      <li data-tahap="3">Memeriksa Consistency Ratio <small></small></li>
+    </ol>
+  </div>
+
+  <div class="ahp-hasil" id="ahp-hasil" hidden>
+    <div class="total" id="ahp-status">
+      <div><strong id="status-judul"></strong><p id="status-pesan"></p></div>
+    </div>
+    <div class="grid g4">
+      <div class="card stat"><b id="nilai-lambda">-</b><span>&lambda; maks</span></div>
+      <div class="card stat"><b id="nilai-ci">-</b><span>Consistency Index (CI)</span></div>
+      <div class="card stat"><b id="nilai-ri">-</b><span>Random Index (RI, n = {{ jumlah_kriteria }})</span></div>
+      <div class="card stat"><b id="nilai-cr">-</b><span>Consistency Ratio (CR)</span></div>
+    </div>
+    <div class="scroll" style="margin-top:18px">
+      <table>
+        <thead><tr><th>Kriteria</th><th>Aspek</th><th>Atribut</th><th class="n">Bobot AHP</th><th>Proporsi</th></tr></thead>
+        <tbody id="tabel-bobot"></tbody>
+        <tfoot><tr><td colspan="3"><b>Total</b></td><td class="n" id="total-bobot">-</td><td></td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel ahp-usulan" id="ahp-usulan" hidden></div>
+
+  <div class="aksi" style="margin-top:22px">
+    <button class="btn utama" type="submit" name="aksi" value="jalankan" id="btn-jalankan" disabled>Jalankan Simulasi</button>
+    <button class="btn" type="submit" name="aksi" value="reset" id="btn-reset" formnovalidate>Reset Simulasi</button>
+  </div>
+</form>
+
+{% if not ada_hasil %}
+<div class="panel" style="margin-top:8px;margin-bottom:0;width:100%;">
+  <h2 style="margin-bottom:6px;font-size:20px;">Area Hasil Simulasi</h2>
+  <p style="margin:0;max-width:100%;">Belum ada hasil simulasi yang dijalankan. Lengkapi matriks perbandingan AHP di atas, tekan <strong>Hitung Bobot AHP</strong> hingga CR <strong>&le; 0,10</strong>, lalu tekan <strong>Jalankan Simulasi</strong> untuk melihat pemeringkatan PROMETHEE II berdasarkan prioritas Anda sendiri.</p>
+</div>
+{% endif %}
+
+{{ kriteria|json_script:"data-kriteria" }}
+{{ skala|json_script:"data-skala" }}
+{{ atas|json_script:"data-atas" }}
+{{ hasil_ahp|json_script:"data-hasil" }}
+<script>
+(function () {
+  'use strict';
+  function data(id) { return JSON.parse(document.getElementById(id).textContent); }
+  var K = data('data-kriteria');
+  var SKALA = data('data-skala');           // 17 nilai: 1/9 ... 1 ... 9
+  var atas = data('data-atas');             // nilai segitiga atas (float atau null)
+  var hasilAwal = data('data-hasil');
+  var BATAS_CR = {{ batas_cr|stringformat:".2f" }};
+  var KUNCI_DRAF = 'ahp-simulasi-draf';
+  var n = K.length;
+
+  var PAS = [];
+  for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) PAS.push([i, j]);
+  var M = PAS.length;
+  var indeksPasangan = {};
+  PAS.forEach(function (p, k) { indeksPasangan[p[0] + '-' + p[1]] = k; });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form-ahp');
+  var btnHitung = $('btn-hitung'), btnJalankan = $('btn-jalankan'), btnSeimbangAuto = $('btn-seimbang-auto');
+  var aktif = null;          // indeks pasangan yang sedang diedit
+  var hasilKini = null;      // hasil AHP yang sesuai dengan matriks saat ini
+
+  // ---------- utilitas ----------
+  function cariSkala(v) {
+    if (v === null || v === undefined) return null;
+    for (var k = 0; k < SKALA.length; k++) {
+      if (Math.abs(Math.log(v) - Math.log(SKALA[k].nilai)) < 1e-6) return SKALA[k];
+    }
+    return null;
+  }
+  function label(v) { var s = cariSkala(v); return s ? s.label : '\u2014'; }
+  function fmt(x, d) { return Number(x).toFixed(d).replace('.', ','); }
+  function nama(k) { return K[k].kode + ' ' + K[k].nama; }
+  function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+  function jeda(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function jumlahTerisi() { return atas.filter(function (v) { return v !== null; }).length; }
+
+  // validasi nilai awal (session) agar hanya 17 skala Saaty
+  if (!Array.isArray(atas) || atas.length !== M) atas = new Array(M).fill(null);
+  atas = atas.map(function (v) { var s = cariSkala(v); return s ? s.nilai : null; });
+  if (jumlahTerisi() === 0) {                     // pulihkan draf yang belum dihitung
+    try {
+      var draf = JSON.parse(sessionStorage.getItem(KUNCI_DRAF) || 'null');
+      if (Array.isArray(draf) && draf.length === M) atas = draf.map(function (v) { var s = cariSkala(v); return s ? s.nilai : null; });
+    } catch (e) { /* abaikan */ }
+  }
+
+  // ---------- input tersembunyi yang dikirim ke server ----------
+  var inputs = PAS.map(function (p) {
+    var el = document.createElement('input');
+    el.type = 'hidden';
+    el.name = 'p-' + p[0] + '-' + p[1];
+    $('ahp-input').appendChild(el);
+    return el;
+  });
+
+  // ---------- tabel matriks ----------
+  var tabel = $('ahp-matriks');
+  var selAtas = [], selBawah = [];
+  (function bangunTabel() {
+    var h = '<thead><tr><th scope="col">Kriteria</th>';
+    K.forEach(function (k, c) { h += '<th scope="col" data-kol="' + c + '" title="' + esc(nama(c)) + '"><b>' + esc(k.kode) + '</b><span>' + esc(k.nama) + '</span></th>'; });
+    h += '</tr></thead><tbody>';
+    for (var r = 0; r < n; r++) {
+      h += '<tr><th scope="row" data-baris="' + r + '"><b>' + esc(K[r].kode) + '</b>' + esc(K[r].nama) + '</th>';
+      for (var c = 0; c < n; c++) {
+        if (r === c) {
+          h += '<td><span class="ahp-diag" title="Diagonal selalu 1 (terkunci)">1</span></td>';
+        } else if (r < c) {
+          var p = indeksPasangan[r + '-' + c];
+          h += '<td><button type="button" class="ahp-sel" data-p="' + p + '"></button></td>';
+        } else {
+          var q = indeksPasangan[c + '-' + r];
+          h += '<td><span class="ahp-kunci" data-q="' + q + '" title="Kebalikan otomatis dari ' + esc(K[c].kode) + ' terhadap ' + esc(K[r].kode) + ' (terkunci)" aria-readonly="true"></span></td>';
+        }
+      }
+      h += '</tr>';
+    }
+    tabel.innerHTML = h + '</tbody>';
+    tabel.querySelectorAll('.ahp-sel').forEach(function (b) {
+      selAtas[+b.dataset.p] = b;
+      b.addEventListener('click', function () { pilihPasangan(+b.dataset.p, true); });
+    });
+    tabel.querySelectorAll('.ahp-kunci').forEach(function (s) { selBawah[+s.dataset.q] = s; });
+  })();
+
+  function renderSel(p) {
+    var v = atas[p], b = selAtas[p], s = selBawah[p], i = PAS[p][0], j = PAS[p][1];
+    b.textContent = label(v);
+    b.classList.toggle('terisi', v !== null);
+    b.classList.toggle('kebalikan', v !== null && v < 1);
+    b.classList.toggle('satu', v === 1);
+    b.setAttribute('aria-label', nama(i) + ' terhadap ' + nama(j) + ': ' + (v === null ? 'belum diisi' : label(v)));
+    s.textContent = v === null ? '\u2014' : label(1 / v);   // resiprokal segitiga bawah
+    inputs[p].value = v === null ? '' : String(v);           // dikirim sebagai angka desimal
+  }
+
+  function renderProgres() {
+    var t = jumlahTerisi();
+    $('progres-isi').textContent = t;
+    $('progres-bar').style.width = (t / M * 100) + '%';
+    btnHitung.disabled = t < M;
+    btnSeimbangAuto.disabled = t < 1;
+  }
+
+  // ---------- editor perbandingan ----------
+  function buatChip(s, wadah) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'saaty-chip' + (s.kebalikan ? ' kebalikan' : '');
+    b.textContent = s.label;
+    b.dataset.nilai = s.nilai;
+    b.setAttribute('role', 'radio');
+    b.addEventListener('click', function () { setNilai(aktif, s.nilai); });
+    b.addEventListener('mouseenter', function () { tulisArti(aktif, s.nilai, true); });
+    b.addEventListener('mouseleave', function () { tulisArti(aktif, atas[aktif], false); });
+    $(wadah).appendChild(b);
+    return b;
+  }
+  var chips = [];
+  SKALA.slice().reverse().forEach(function (s) { if (s.nilai > 1) chips.push(buatChip(s, 'chips-kiri')); });   // 9 ... 2
+  SKALA.forEach(function (s) { if (s.nilai === 1) chips.push(buatChip(s, 'chips-tengah')); });                // 1
+  SKALA.slice().reverse().forEach(function (s) { if (s.nilai < 1) chips.push(buatChip(s, 'chips-kanan')); });  // 1/2 ... 1/9
+
+  function kalimat(a, b, besar) {
+    var s = cariSkala(besar);
+    if (besar % 2 === 1) return '<b>' + esc(a) + '</b> ' + s.keterangan.toLowerCase() + ' dibandingkan <b>' + esc(b) + '</b>.';
+    return '<b>' + esc(a) + '</b> lebih penting dibandingkan <b>' + esc(b) + '</b>, pada tingkat di antara \u201c' +
+      cariSkala(besar - 1).keterangan.toLowerCase() + '\u201d dan \u201c' + cariSkala(besar + 1).keterangan.toLowerCase() + '\u201d.';
+  }
+
+  function tulisArti(p, v, pratinjau) {
+    var el = $('saaty-arti');
+    if (p === null) { el.innerHTML = ''; return; }
+    var a = nama(PAS[p][0]), b = nama(PAS[p][1]);
+    if (v === null || v === undefined) {
+      el.innerHTML = 'Belum dipilih. Pilih salah satu nilai di atas.<small>Nilai 1 tidak dianggap jawaban sampai Anda memilihnya secara eksplisit.</small>';
+      return;
+    }
+    var awal = pratinjau ? 'Pratinjau ' + label(v) + ': ' : 'Nilai dipilih ' + label(v) + ': ';
+    var teks;
+    if (v === 1) teks = '<b>' + esc(a) + '</b> dan <b>' + esc(b) + '</b> sama penting.';
+    else if (v > 1) teks = kalimat(a, b, Math.round(v));
+    else teks = '<b>' + esc(a) + '</b> kurang penting. ' + kalimat(b, a, Math.round(1 / v));
+    el.innerHTML = awal + teks + '<small>Nilai kebalikan otomatis: ' + esc(K[PAS[p][1]].kode) + ' terhadap ' +
+      esc(K[PAS[p][0]].kode) + ' = ' + label(1 / v) + '.</small>';
+  }
+
+  function sorotAktif() {
+    tabel.querySelectorAll('.aktif, .kol-aktif, .baris-aktif').forEach(function (e) { e.classList.remove('aktif', 'kol-aktif', 'baris-aktif'); });
+    if (aktif === null) return;
+    selAtas[aktif].classList.add('aktif');
+    tabel.querySelector('thead th[data-kol="' + PAS[aktif][1] + '"]').classList.add('kol-aktif');
+    tabel.querySelector('tbody th[data-baris="' + PAS[aktif][0] + '"]').classList.add('baris-aktif');
+  }
+
+  function pilihPasangan(p, dariKlik) {
+    aktif = p;
+    var i = PAS[p][0], j = PAS[p][1];
+    $('editor-kosong').hidden = true;
+    $('editor-isi').hidden = false;
+    $('editor-judul').textContent = 'Perbandingan ' + K[i].kode + ' dan ' + K[j].kode + ' \u00b7 ' + (p + 1) + ' dari ' + M;
+    $('editor-tanya').textContent = 'Seberapa penting ' + nama(i) + ' dibandingkan ' + nama(j) + '?';
+    $('label-kiri').textContent = K[i].kode + ' ' + K[i].nama + ' lebih penting';
+    $('label-kanan').textContent = K[j].kode + ' ' + K[j].nama + ' lebih penting';
+    chips.forEach(function (c) {
+      var on = atas[p] !== null && Math.abs(+c.dataset.nilai - atas[p]) < 1e-9;
+      c.classList.toggle('dipilih', on);
+      c.setAttribute('aria-checked', on ? 'true' : 'false');
+      var s = cariSkala(+c.dataset.nilai);
+      c.title = s.label + ' \u2014 ' + (s.nilai === 1 ? 'Sama penting' : (s.kebalikan ? K[j].kode + ' ' : K[i].kode + ' ') + s.keterangan.toLowerCase());
+    });
+    tulisArti(p, atas[p], false);
+    sorotAktif();
+    if (dariKlik && window.matchMedia('(max-width: 768px)').matches) {
+      $('ahp-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function berikutnyaKosong(dari) {
+    for (var k = 1; k <= M; k++) { var q = (dari + k) % M; if (atas[q] === null) return q; }
+    return null;
+  }
+
+  var timerMaju = null;
+  function setNilai(p, v) {
+    if (p === null) return;
+    atas[p] = v;
+    renderSel(p);
+    batalkanHasil();
+    simpanDraf();
+    pilihPasangan(p, false);
+    renderProgres();
+    clearTimeout(timerMaju);
+    var q = berikutnyaKosong(p);
+    if (q !== null) timerMaju = setTimeout(function () { pilihPasangan(q, false); }, 350);   // maju otomatis
+  }
+
+  $('nav-prev').addEventListener('click', function () { if (aktif !== null) pilihPasangan((aktif - 1 + M) % M, false); });
+  $('nav-next').addEventListener('click', function () { if (aktif !== null) pilihPasangan((aktif + 1) % M, false); });
+  $('nav-kosong').addEventListener('click', function () {
+    var q = berikutnyaKosong(aktif === null ? -1 : aktif);
+    if (q !== null) pilihPasangan(q, false);
+  });
+
+  function simpanDraf() { try { sessionStorage.setItem(KUNCI_DRAF, JSON.stringify(atas)); } catch (e) { /* abaikan */ } }
+
+  // ---------- hasil AHP ----------
+  function batalkanHasil() {
+    hasilKini = null;
+    btnJalankan.disabled = true;
+    $('ahp-hasil').hidden = true;
+    $('ahp-usulan').hidden = true;
+    $('ahp-loading').hidden = true;
+    tabel.querySelectorAll('.berubah').forEach(function (e) { e.classList.remove('berubah'); });
+  }
+
+  function tampilHasil(h) {
+    hasilKini = h;
+    $('ahp-hasil').hidden = false;
+    $('nilai-lambda').textContent = fmt(h.lambda_maks, 4);
+    $('nilai-ci').textContent = fmt(h.ci, 4);
+    $('nilai-ri').textContent = fmt(h.ri, 2);
+    $('nilai-cr').textContent = fmt(h.cr, 4);
+    var st = $('ahp-status');
+    st.classList.toggle('salah', !h.konsisten);
+    if (h.konsisten) {
+      $('status-judul').textContent = 'Matriks konsisten (CR = ' + fmt(h.cr, 4) + ' \u2264 0,10)';
+      $('status-pesan').textContent = 'Bobot AHP Anda siap digunakan. Tekan \u201cJalankan Simulasi\u201d untuk pemeringkatan PROMETHEE II.';
+    } else {
+      $('status-judul').textContent = 'Matriks belum konsisten (CR = ' + fmt(h.cr, 4) + ' > 0,10)';
+      $('status-pesan').textContent = 'Matriks perbandingan belum konsisten. Nilai Consistency Ratio masih melebihi batas 0,10. Silakan perbaiki matriks sebelum melanjutkan ke pemeringkatan.';
+    }
+    var maks = Math.max.apply(null, h.persen);
+    var baris = '';
+    K.forEach(function (k, c) {
+      baris += '<tr><td><b>' + esc(k.kode) + '</b> ' + esc(k.nama) + '</td><td>' + esc(k.aspek) + '</td>' +
+        '<td><span class="pill ' + k.atribut + '">' + k.atribut + '</span></td>' +
+        '<td class="n">' + fmt(h.persen[c], 2) + '%</td>' +
+        '<td><div class="bar' + (k.atribut === 'cost' ? ' cost' : '') + '"><i style="width:' + (h.persen[c] / maks * 100) + '%"></i></div></td></tr>';
+    });
+    $('tabel-bobot').innerHTML = baris;
+    var total = h.persen.reduce(function (a, b) { return a + b; }, 0);
+    $('total-bobot').textContent = fmt(total, 2) + '%';
+    btnJalankan.disabled = !h.konsisten;
+    renderProgres();
+  }
+
+  function kirim(aksi) {
+    var fd = new FormData(form);
+    fd.set('aksi', aksi);
+    return fetch(window.location.pathname, {
+      method: 'POST', body: fd, credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, pesan: 'Respons server tidak valid.' }; }).then(function (d) {
+        if (!r.ok || !d.ok) throw new Error(d.pesan || 'Terjadi kesalahan pada server.');
+        return d;
+      });
+    });
+  }
+
+  function tahap(k, status, info) {
+    var li = $('ahp-loading').querySelector('[data-tahap="' + k + '"]');
+    li.classList.remove('aktif', 'selesai', 'gagal');
+    if (status) li.classList.add(status);
+    li.querySelector('small').textContent = info ? '\u2014 ' + info : '';
+  }
+
+  function hitung() {
+    if (jumlahTerisi() < M) return Promise.resolve();
+    batalkanHasil();
+    btnHitung.disabled = true;
+    btnHitung.textContent = 'Menghitung\u2026';
+    $('ahp-loading').hidden = false;
+    for (var k = 0; k < 4; k++) tahap(k, null, '');
+    // Tahap 1: validasi kelengkapan & resiprokal di klien, lalu kirim matriks ke server
+    tahap(0, 'aktif');
+    var valid = atas.every(function (v) { return cariSkala(v) !== null; });
+    if (!valid) { tahap(0, 'gagal', 'ada nilai di luar skala Saaty'); selesaiHitung(); return Promise.resolve(); }
+    tahap(0, 'selesai', M + ' perbandingan valid, matriks ' + n + '\u00d7' + n + ' resiprokal dibentuk');
+    tahap(1, 'aktif');
+    return kirim('hitung').then(function (d) {
+      var h = d.hasil;
+      // Tahap 2-4 menampilkan nilai nyata dari perhitungan server
+      tahap(1, 'selesai', 'eigenvector utama dinormalisasi, total ' + fmt(h.persen.reduce(function (a, b) { return a + b; }, 0), 2) + '%');
+      tahap(2, 'aktif');
+      return jeda(160).then(function () {
+        tahap(2, 'selesai', '\u03bb maks = ' + fmt(h.lambda_maks, 4) + ', CI = ' + fmt(h.ci, 4));
+        tahap(3, 'aktif');
+        return jeda(160);
+      }).then(function () {
+        tahap(3, h.konsisten ? 'selesai' : 'gagal', 'CR = ' + fmt(h.ci, 4) + ' / ' + fmt(h.ri, 2) + ' = ' + fmt(h.cr, 4) + (h.konsisten ? ' \u2264 0,10 (konsisten)' : ' > 0,10 (belum konsisten)'));
+        try { sessionStorage.removeItem(KUNCI_DRAF); } catch (e) { /* abaikan */ }
+        tampilHasil(h);
+      });
+    }).catch(function (e) {
+      tahap(1, 'gagal', e.message);
+    }).then(selesaiHitung);
+  }
+  function selesaiHitung() {
+    btnHitung.textContent = 'Hitung Bobot AHP';
+    btnHitung.disabled = jumlahTerisi() < M;
+    renderProgres();
+  }
+  btnHitung.addEventListener('click', hitung);
+
+  btnSeimbangAuto.addEventListener('click', function () {
+    if (jumlahTerisi() < 1) return;
+    btnSeimbangAuto.disabled = true;
+    btnSeimbangAuto.textContent = 'Menyeimbangkan\u2026';
+    $('ahp-usulan').hidden = true;
+    kirim('seimbangkan_otomatis').then(function (d) {
+      var res = d.hasil_lengkapi;
+      if (res.status === 'manual') {
+        tampilUsulan(res);
+        return;
+      }
+      var sebelumnyaKosong = atas.map(function (v) { return v === null; });
+      for (var p = 0; p < M; p++) {
+        var s = cariSkala(res.atas_baru[p]);
+        atas[p] = s ? s.nilai : 1;
+        renderSel(p);
+        selAtas[p].classList.toggle('berubah', !sebelumnyaKosong[p] && res.perubahan.some(function (c) { return indeksPasangan[c.i + '-' + c.j] === p; }));
+      }
+      try { sessionStorage.removeItem(KUNCI_DRAF); } catch (e) { /* abaikan */ }
+      tampilHasil(res.akhir);
+      pilihPasangan(aktif === null ? 0 : aktif, false);
+    }).catch(function (e) {
+      $('ahp-hasil').hidden = false;
+      $('ahp-status').classList.add('salah');
+      $('status-judul').textContent = 'Gagal menyeimbangkan otomatis';
+      $('status-pesan').textContent = e.message;
+    }).then(function () {
+      btnSeimbangAuto.textContent = 'Seimbangkan Otomatis';
+      btnSeimbangAuto.disabled = jumlahTerisi() < 1;
+    });
+  });
+
+  // ---------- Rekomendasi Manual ----------
+  function tabelMini(nilai, sorot) {
+    var h = '<table class="ahp-mini"><thead><tr><th></th>';
+    K.forEach(function (k) { h += '<th>' + esc(k.kode) + '</th>'; });
+    h += '</tr></thead><tbody>';
+    for (var r = 0; r < n; r++) {
+      h += '<tr><th>' + esc(K[r].kode) + '</th>';
+      for (var c = 0; c < n; c++) {
+        if (r === c) { h += '<td class="diag">1</td>'; continue; }
+        var p = r < c ? indeksPasangan[r + '-' + c] : indeksPasangan[c + '-' + r];
+        var v = r < c ? nilai[p] : 1 / nilai[p];
+        h += '<td class="' + (r > c ? 'bawah' : '') + (sorot[p] ? ' berubah' : '') + '">' + label(v) + '</td>';
+      }
+      h += '</tr>';
+    }
+    return h + '</tbody></table>';
+  }
+
+  function tampilUsulan(u) {
+    var box = $('ahp-usulan');
+    var h = '';
+    if (u.status === 'sudah_konsisten') {
+      h = '<h3>Matriks sudah konsisten</h3><p>Tidak ada perubahan yang diperlukan.</p>';
+    } else if (u.status === 'manual') {
+      h = '<h3>Perlu perbaikan manual</h3><p>' + esc(u.pesan) + '</p><ul class="ahp-perubahan">';
+      u.rekomendasi.forEach(function (r) {
+        h += '<li>' + esc(nama(r.i)) + ' terhadap ' + esc(nama(r.j)) + ': nilai saat ini <b>' + r.label + '</b>' +
+          '<span class="panah">\u2192</span>pertimbangkan nilai sekitar <b>' + r.label_saran + '</b> agar selaras dengan penilaian lain.</li>';
+      });
+      h += '</ul><div class="aksi"><button type="button" class="btn" data-aksi="tutup">Tutup</button></div>';
+    } else {
+      var sorot = {};
+      u.perubahan.forEach(function (c) { sorot[indeksPasangan[c.i + '-' + c.j]] = true; });
+      h = '<h3>Usulan penyeimbangan matriks</h3>' +
+        '<p>Sistem menemukan <b>' + u.perubahan.length + ' perubahan</b> dari ' + M + ' perbandingan yang menurunkan CR dari <b>' +
+        fmt(u.awal.cr, 4) + '</b> menjadi <b>' + fmt(u.akhir.cr, 4) + '</b>. Nilai kuat yang Anda pilih (misalnya 9) dipertahankan sebisa mungkin. Perubahan belum diterapkan sebelum Anda menyetujuinya.</p>' +
+        '<ul class="ahp-perubahan">';
+      u.perubahan.forEach(function (c) {
+        h += '<li>' + esc(nama(c.i)) + ' terhadap ' + esc(nama(c.j)) + ': <b>' + c.label_lama + '</b><span class="panah">\u2192</span><b>' + c.label_baru + '</b>' +
+          ' <small class="sub">(kebalikan ' + label(1 / c.lama) + ' \u2192 ' + label(1 / c.baru) + ')</small></li>';
+      });
+      h += '</ul><div class="ahp-banding">' +
+        '<div><h4>Sebelum (CR = ' + fmt(u.awal.cr, 4) + ')</h4><div class="scroll">' + tabelMini(atas, sorot) + '</div></div>' +
+        '<div><h4>Sesudah (CR = ' + fmt(u.akhir.cr, 4) + ')</h4><div class="scroll">' + tabelMini(u.atas_baru, sorot) + '</div></div>' +
+        '</div><div class="aksi"><button type="button" class="btn btn-forest" data-aksi="terapkan">Terapkan Perubahan</button>' +
+        '<button type="button" class="btn" data-aksi="tutup">Batal, perbaiki sendiri</button></div>';
+    }
+    box.innerHTML = h;
+    box.hidden = false;
+    box.querySelectorAll('[data-aksi]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.dataset.aksi === 'terapkan') {
+          var berubah = [];
+          u.perubahan.forEach(function (c) {
+            var p = indeksPasangan[c.i + '-' + c.j];
+            atas[p] = cariSkala(c.baru).nilai;
+            renderSel(p);
+            berubah.push(p);
+          });
+          simpanDraf();
+          hitung().then(function () {
+            berubah.forEach(function (p) { selAtas[p].classList.add('berubah'); });
+          });
+        } else {
+          box.hidden = true;
+        }
+      });
+    });
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // ---------- kirim form ----------
+  form.addEventListener('submit', function (e) {
+    var tombol = e.submitter;
+    if (tombol && tombol.value === 'reset') { try { sessionStorage.removeItem(KUNCI_DRAF); } catch (x) { /* abaikan */ } return; }
+    if (!hasilKini || !hasilKini.konsisten) { e.preventDefault(); return; }
+    btnJalankan.textContent = 'Menjalankan PROMETHEE II\u2026';
+    setTimeout(function () { btnJalankan.disabled = true; }, 0);
+  });
+
+  // ---------- inisialisasi ----------
+  for (var p = 0; p < M; p++) renderSel(p);
+  if (hasilAwal && jumlahTerisi() === M) tampilHasil(hasilAwal);
+  renderProgres();
+  var awal = berikutnyaKosong(-1);
+  pilihPasangan(awal === null ? 0 : awal, false);
+})();
+</script>
+{% endblock %}
