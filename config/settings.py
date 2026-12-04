@@ -73,7 +73,10 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": f"{(BASE_DIR / 'db.sqlite3').as_uri()}?mode=ro",
+        "OPTIONS": {
+            "uri": True,
+        },
     }
 }
 
@@ -101,6 +104,8 @@ STORAGES = {
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 
 SESSION_COOKIE_AGE = 60 * 60 * 6
 
